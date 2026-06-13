@@ -9,7 +9,14 @@ byte-identical against real on-chain Dogecoin transactions (see tests).
 import hashlib
 import struct
 
+import coincurve
+
+from . import params
+from .base58 import b58check_decode
+from .keys import privtopub, hash160, _priv_bytes
+
 OP_RETURN = 0x6A
+SIGHASH_ALL = 0x01
 
 
 def _dsha(b: bytes) -> bytes:
@@ -104,3 +111,75 @@ def _pushdata(data: bytes) -> bytes:
 def mk_opreturn(data: bytes) -> str:
     """An OP_RETURN scriptPubKey (hex) carrying `data` (≤ 80 bytes by policy)."""
     return (bytes([OP_RETURN]) + _pushdata(data)).hex()
+
+
+# --- building & signing -----------------------------------------------------
+
+def addr_to_scriptpubkey(addr: str) -> str:
+    """Dogecoin address → scriptPubKey hex (P2PKH for 'D', P2SH for '9'/'A')."""
+    ver, h = b58check_decode(addr)
+    if ver == params.PUBKEY_ADDRESS:
+        return "76a914" + h.hex() + "88ac"          # OP_DUP OP_HASH160 .. OP_EQUALVERIFY OP_CHECKSIG
+    if ver == params.SCRIPT_ADDRESS:
+        return "a914" + h.hex() + "87"              # OP_HASH160 .. OP_EQUAL
+    raise ValueError(f"unknown address version 0x{ver:02x}")
+
+
+def mktx(ins, outs, version: int = 1, locktime: int = 0) -> dict:
+    """Build an unsigned tx dict from inputs and outputs.
+
+    ins: "txid:vout" strings, or dicts with "output"/"outpoint".
+    outs: dicts with "value" and either "address" or "script".
+    """
+    tx = {"version": version, "ins": [], "outs": [], "locktime": locktime}
+    for i in ins:
+        if isinstance(i, str):
+            h, idx = i.rsplit(":", 1)
+        else:
+            op = i.get("output", i.get("outpoint"))
+            if isinstance(op, str):
+                h, idx = op.rsplit(":", 1)
+            else:
+                h, idx = op["hash"], op["index"]
+        tx["ins"].append({"outpoint": {"hash": h, "index": int(idx)},
+                          "script": "", "sequence": 0xFFFFFFFF})
+    for o in outs:
+        spk = o["script"] if "script" in o else addr_to_scriptpubkey(o["address"])
+        tx["outs"].append({"value": int(o["value"]), "script": spk})
+    return tx
+
+
+def sighash(tx: dict, index: int, subscript: str, hashcode: int = SIGHASH_ALL) -> bytes:
+    """Legacy SIGHASH_ALL digest (32 B) for input `index`. `subscript` is the
+    script being signed — the prevout scriptPubKey for P2PKH, or the redeem
+    script for P2SH multisig. All other input scripts are blanked."""
+    t = {"version": tx["version"], "locktime": tx["locktime"],
+         "ins": [{"outpoint": x["outpoint"], "script": "", "sequence": x["sequence"]}
+                 for x in tx["ins"]],
+         "outs": [dict(o) for o in tx["outs"]]}
+    t["ins"][index]["script"] = subscript
+    preimage = bytes.fromhex(serialize(t)) + struct.pack("<I", hashcode)
+    return _dsha(preimage)
+
+
+def ecdsa_sign_digest(priv, digest32: bytes, hashcode: int = SIGHASH_ALL) -> bytes:
+    """DER signature over a 32-byte digest (RFC 6979, low-S, via coincurve),
+    with the 1-byte hashcode appended — ready to push into a scriptSig."""
+    sk = coincurve.PrivateKey(_priv_bytes(priv))
+    return sk.sign(digest32, hasher=None) + bytes([hashcode])
+
+
+def sign(tx: dict, index: int, priv, compressed: bool = False) -> dict:
+    """Sign input `index` as P2PKH with `priv`. Mutates and returns tx."""
+    pub = bytes.fromhex(privtopub(priv, compressed=compressed))
+    subscript = "76a914" + hash160(pub).hex() + "88ac"
+    sig = ecdsa_sign_digest(priv, sighash(tx, index, subscript))
+    tx["ins"][index]["script"] = (_pushdata(sig) + _pushdata(pub)).hex()
+    return tx
+
+
+def signall(tx: dict, priv, compressed: bool = False) -> dict:
+    """Sign every input as P2PKH with the same key."""
+    for i in range(len(tx["ins"])):
+        sign(tx, i, priv, compressed=compressed)
+    return tx

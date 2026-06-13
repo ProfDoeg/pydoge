@@ -39,14 +39,27 @@ code. Pull reference txs with `dogecoin-cli getrawtransaction` into
 - [x] `serialize` — tx dict → raw hex  (round-trip byte-identical vs 2 on-chain txs)
 - [x] `txhash` — txid (reversed double-SHA256)  (matches both on-chain txids)
 - [x] `mk_opreturn` — OP_RETURN output  (rebuilds the c1dd knot's script exactly)
-- [ ] `mktx` — build a tx from inputs + outputs
-- [ ] sighash — the signing-form serialization (SIGHASH_ALL)
-- [ ] `signall` / `sign` — sign each input (ECDSA via coincurve; RFC 6979, low-S)
+- [x] `mktx` — build a tx from inputs + outputs
+- [x] sighash — SIGHASH_ALL signing-form serialization
+      — **verified: on-chain signatures validate against our computed sighash**
+- [x] `sign` / `signall` — P2PKH signing (coincurve; RFC 6979 deterministic, low-S)
 
-### multisig (the bordado)
-- [ ] `mk_multisig_script` / `mk_multisig_address` — P2SH multisig (version 0x16)
-- [ ] `multisign` — sign one multisig input
-- [ ] `apply_multisignatures` — assemble the multisig scriptSig
+### multisig (the bordado)  ✅ done  (`pydoge/script.py`)
+- [x] `mk_multisig_script` / `mk_multisig_address` — P2SH m-of-n (version 0x16)
+      — **byte-identical to cryptos (cross-checked)**
+- [x] `multisign` — sign one multisig input
+- [x] `apply_multisignatures` — assemble the OP_0 <sig…> <redeem> scriptSig
+      — sign→apply round-trip: both witnesses' sigs validate against the redeem sighash
+
+---
+
+## Surface complete
+
+Every function the grep found is ported and tested (29 tests, green). The
+remaining gate before calling it *done* and flipping the repo public is the
+**integration swap**: replace `cryptos` with `pydoge` in the Colegio toolkit and
+run its full suite (144 tests + smoke). That proves pydoge is a true drop-in
+against real usage — done in the colegio repo, not here.
 
 ### cut (do NOT port)
 - other coins (Bitcoin, Litecoin, …)  ·  network/API clients (`pushtx`,
