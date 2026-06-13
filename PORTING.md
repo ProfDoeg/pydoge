@@ -34,14 +34,14 @@ code. Pull reference txs with `dogecoin-cli getrawtransaction` into
 - [x] `random_key`
 - [x] `encode_wif` / `decode_wif` (version 0x9e)
 
-### transactions
-- [ ] `deserialize` — raw hex → tx dict
-- [ ] `serialize` — tx dict → raw hex
+### transactions  — serialization core ✅  (`pydoge/transaction.py`)
+- [x] `deserialize` — raw hex → tx dict (pybitcointools-compatible shape)
+- [x] `serialize` — tx dict → raw hex  (round-trip byte-identical vs 2 on-chain txs)
+- [x] `txhash` — txid (reversed double-SHA256)  (matches both on-chain txids)
+- [x] `mk_opreturn` — OP_RETURN output  (rebuilds the c1dd knot's script exactly)
 - [ ] `mktx` — build a tx from inputs + outputs
-- [ ] `mk_opreturn` — OP_RETURN output
 - [ ] sighash — the signing-form serialization (SIGHASH_ALL)
 - [ ] `signall` / `sign` — sign each input (ECDSA via coincurve; RFC 6979, low-S)
-- [ ] `txhash` — txid (double-SHA256 of the serialized signed tx)
 
 ### multisig (the bordado)
 - [ ] `mk_multisig_script` / `mk_multisig_address` — P2SH multisig (version 0x16)
