@@ -25,13 +25,14 @@ code. Pull reference txs with `dogecoin-cli getrawtransaction` into
 - [x] `base58` — base58check encode / decode  (`pydoge/base58.py`)
 - [x] Dogecoin params — address/key version bytes  (`pydoge/params.py`)
 
-### keys & addresses
-- [ ] `privtopub` — privkey → pubkey (coincurve)
-- [ ] `compress` / `decompress` — pubkey form
-- [ ] `pubtoaddr` — pubkey → P2PKH address (hash160 + base58check, version 0x1e)
-- [ ] `privtoaddr` — privkey → address
-- [ ] `random_key`
-- [ ] WIF encode / decode (version 0x9e)
+### keys & addresses  ✅ done  (`pydoge/keys.py`)
+- [x] `privtopub` — privkey → pubkey (coincurve)
+- [x] `compress` / `decompress` — pubkey form
+- [x] `pubtoaddr` — pubkey → P2PKH address (hash160 + base58check, version 0x1e)
+      — verified against apocrypha's on-chain pubkey → published address
+- [x] `privtoaddr` — privkey → address
+- [x] `random_key`
+- [x] `encode_wif` / `decode_wif` (version 0x9e)
 
 ### transactions
 - [ ] `deserialize` — raw hex → tx dict
